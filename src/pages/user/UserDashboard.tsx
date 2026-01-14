@@ -2,17 +2,21 @@ import { useQuery } from '@tanstack/react-query'
 import { bookingService } from '../../services/bookingService'
 import { authService } from '../../services/authService'
 import { Booking } from '../../types'
-import { Calendar, DollarSign, Plane, TrendingUp, Award } from 'lucide-react'
+import { Calendar, DollarSign, Plane, Award } from 'lucide-react'
 import { useAuthStore } from '../../store/authStore'
 import { useEffect } from 'react'
 
 export default function UserDashboard() {
   const { user, updateUser } = useAuthStore()
   
-  // Fetch user's bookings
-  const { data: bookings = [], isLoading } = useQuery({
-    queryKey: ['my-bookings'],
-    queryFn: bookingService.getMyBookings,
+  // Fetch user's bookings (unpaginated for dashboard)
+  const { data: bookings = [], isLoading } = useQuery<Booking[]>({
+    queryKey: ['my-bookings-dashboard'],
+    queryFn: async () => {
+      // For dashboard, get first 100 bookings
+      const result = await bookingService.getMyBookings(1, 100)
+      return result.bookings
+    },
   })
 
   // Fetch updated user profile on mount

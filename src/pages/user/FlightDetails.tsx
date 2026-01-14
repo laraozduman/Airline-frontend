@@ -2,7 +2,7 @@ import { useParams, useNavigate } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { flightService } from '../../services/flightService'
 import { bookingService } from '../../services/bookingService'
-import { Plane, MapPin, Calendar, Clock, DollarSign, Users, ArrowLeft, Ticket } from 'lucide-react'
+import { Plane, MapPin, Clock, Users, ArrowLeft, Ticket } from 'lucide-react'
 import { format } from 'date-fns'
 
 export default function FlightDetails() {

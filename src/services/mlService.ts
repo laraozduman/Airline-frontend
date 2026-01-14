@@ -12,7 +12,7 @@ interface PricePredictionRequest {
   days_left: number
 }
 
-interface PricePredictionResponse {
+export interface PricePredictionResponse {
   predictedPrice: number
   status: string
   currency: string

@@ -94,7 +94,7 @@ export default function MyBookings() {
             You have {bookings.length} {bookings.length === 1 ? 'booking' : 'bookings'}
           </p>
           {bookings.map((booking: Booking) => (
-            <div key={booking.id} className="bg-white rounded-lg shadow hover:shadow-lg transition p-6">
+            <div key={booking.id || booking.bookingId} className="bg-white rounded-lg shadow hover:shadow-lg transition p-6">
               <div className="flex flex-col md:flex-row md:items-start md:justify-between">
                 <div className="flex-1">
                   <div className="flex items-center space-x-3 mb-4">
@@ -141,11 +141,11 @@ export default function MyBookings() {
                   <div className="flex flex-wrap items-center gap-4 text-sm text-gray-600">
                     <div className="flex items-center space-x-1">
                       <Calendar className="w-4 h-4" />
-                      <span>Booked: {formatDateTime(booking.createdAt)}</span>
+                      <span>Booked: {formatDateTime(booking.createdAt || booking.bookingDate)}</span>
                     </div>
                     <div className="flex items-center space-x-1">
                       <CreditCard className="w-4 h-4" />
-                      <span>Booking ID: {booking.id.slice(0, 8)}</span>
+                      <span>Booking ID: {(booking.id || booking.bookingId).slice(0, 8)}</span>
                     </div>
                   </div>
                 </div>
@@ -156,7 +156,7 @@ export default function MyBookings() {
                   </div>
                   {booking.status === 'confirmed' && (
                     <button
-                      onClick={() => handleCancelClick(booking.id)}
+                      onClick={() => handleCancelClick(booking.id || booking.bookingId)}
                       className="px-6 py-2 bg-red-600 hover:bg-red-700 text-white font-medium rounded-lg transition flex items-center space-x-2"
                     >
                       <X className="w-4 h-4" />

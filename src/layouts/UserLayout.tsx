@@ -1,36 +1,11 @@
 import { Outlet, Link, useLocation, useNavigate } from 'react-router-dom'
 import { useAuthStore } from '../store/authStore'
-import { Plane, Home, Search, Calendar, LogOut, Ticket } from 'lucide-react'
-import { useEffect, useRef } from 'react'
-import { authService } from '../services/authService'
+import { Plane, Search, LogOut, Ticket } from 'lucide-react'
 
 export default function UserLayout() {
   const location = useLocation()
   const navigate = useNavigate()
-  const { user, logout, updateUser } = useAuthStore()
-  const hasFetchedMiles = useRef(false)
-
-  // Fetch miles balance only once on mount
-  useEffect(() => {
-    // Temporarily disabled to prevent rate limiting
-    // const fetchMilesBalance = async () => {
-    //   if (!user || hasFetchedMiles.current) return
-    //   
-    //   hasFetchedMiles.current = true
-    //   try {
-    //     const memberData = await authService.getUserProfile(user.userId)
-    //     console.log('Fetched miles on layout mount:', memberData.milesBalance)
-    //     updateUser({ ...user, smilesPoints: memberData.milesBalance })
-    //   } catch (error: any) {
-    //     console.log('Could not fetch miles:', error?.response?.status, error?.message)
-    //     // Set miles to 0 if user is not a member or any error occurs
-    //     updateUser({ ...user, smilesPoints: 0 })
-    //   }
-    // }
-    // 
-    // // Run async but don't block rendering
-    // fetchMilesBalance().catch(err => console.error('Miles fetch error:', err))
-  }, []) // Only run once on mount
+  const { user, logout } = useAuthStore()
 
   const handleLogout = () => {
     logout()
@@ -38,7 +13,6 @@ export default function UserLayout() {
   }
 
   const navigation = [
-    { name: 'Dashboard', href: '/dashboard', icon: Home },
     { name: 'Search Flights', href: '/flights', icon: Search },
     { name: 'My Bookings', href: '/my-bookings', icon: Ticket },
   ]

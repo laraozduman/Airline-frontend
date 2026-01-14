@@ -32,10 +32,12 @@ export interface ConnectionFlight {
 }
 
 export interface Booking {
+  id?: string
   bookingId: string
   userId: string
   flightId: string
   bookingDate: string
+  createdAt?: string
   status: 'confirmed' | 'cancelled' | 'pending'
   seatNumber?: string
   totalPrice: number

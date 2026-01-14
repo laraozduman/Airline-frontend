@@ -1,6 +1,6 @@
 import { Outlet, Link, useLocation, useNavigate } from 'react-router-dom'
 import { useAuthStore } from '../store/authStore'
-import { Plane, LayoutDashboard, PlaneTakeoff, BookOpen, LogOut } from 'lucide-react'
+import { Plane, LayoutDashboard, PlaneTakeoff, LogOut } from 'lucide-react'
 
 export default function AdminLayout() {
   const location = useLocation()

@@ -9,7 +9,6 @@ import AdminLayout from './layouts/AdminLayout'
 import FlightSearch from './pages/user/FlightSearch'
 import FlightDetails from './pages/user/FlightDetails'
 import MyBookings from './pages/user/MyBookings'
-import UserDashboard from './pages/user/UserDashboard'
 import AdminDashboard from './pages/admin/AdminDashboard'
 import FlightManagement from './pages/admin/FlightManagement'
 
@@ -53,8 +52,7 @@ function App() {
           </ProtectedRoute>
         }
       >
-        <Route index element={<Navigate to="/dashboard" replace />} />
-        <Route path="dashboard" element={<UserDashboard />} />
+        <Route index element={<Navigate to="/flights" replace />} />
         <Route path="flights" element={<FlightSearch />} />
         <Route path="flight/:id" element={<FlightDetails />} />
         <Route path="my-bookings" element={<MyBookings />} />

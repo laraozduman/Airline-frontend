@@ -4,13 +4,13 @@ import { flightService } from '../../services/flightService'
 import { bookingService } from '../../services/bookingService'
 import { authService } from '../../services/authService'
 import { Flight } from '../../types'
-import { Search, Plane, Clock, MapPin, DollarSign, ArrowLeftRight, X, Users, Ticket, Award } from 'lucide-react'
+import { Search, Plane, Clock, MapPin, DollarSign, ArrowLeftRight, X, Users, Ticket, Award, Calendar } from 'lucide-react'
 import { format } from 'date-fns'
 import { useAuthStore } from '../../store/authStore'
 
 export default function FlightSearch() {
   const queryClient = useQueryClient()
-  const { user, setAuth, updateUser } = useAuthStore()
+  const { user, updateUser } = useAuthStore()
   const [tripType, setTripType] = useState<'one-way' | 'round-trip'>('one-way')
   const [searchParams, setSearchParams] = useState({
     departure: '',
@@ -31,38 +31,106 @@ export default function FlightSearch() {
   const [useSmiles, setUseSmiles] = useState(false)
   const [smilesAmount, setSmilesAmount] = useState(0)
   const [becomeMember, setBecomeMember] = useState(false)
+  const [flexibleDates, setFlexibleDates] = useState(false)
+  const [directFlightsOnly, setDirectFlightsOnly] = useState(false)
 
   // Fetch outbound flights (direct + connections)
   const { data: outboundFlights = [], isLoading: isLoadingOutbound, refetch: refetchOutbound } = useQuery({
-    queryKey: ['outbound-flights', searchParams.departure, searchParams.arrival, searchParams.departureDate],
+    queryKey: ['outbound-flights', searchParams.departure, searchParams.arrival, searchParams.departureDate, flexibleDates, directFlightsOnly],
     queryFn: async () => {
-      if (!searchParams.departure && !searchParams.arrival) {
+      let allResults: any[] = []
+      
+      // If we have both departure and arrival, use the search API
+      if (searchParams.departure && searchParams.arrival) {
+        // If flexible dates, search for day before, current day, and day after
+        if (flexibleDates && searchParams.departureDate) {
+          const date = new Date(searchParams.departureDate)
+          const dayBefore = new Date(date)
+          dayBefore.setDate(date.getDate() - 1)
+          const dayAfter = new Date(date)
+          dayAfter.setDate(date.getDate() + 1)
+          
+          const dates = [
+            dayBefore.toISOString().split('T')[0],
+            searchParams.departureDate,
+            dayAfter.toISOString().split('T')[0]
+          ]
+          
+          for (const dateStr of dates) {
+            const directFlights = await flightService.searchFlights({
+              departure: searchParams.departure,
+              arrival: searchParams.arrival,
+              dateFrom: dateStr,
+            })
+            allResults.push(...directFlights)
+          }
+        } else {
+          // Search for direct flights
+          const directFlights = await flightService.searchFlights({
+            departure: searchParams.departure,
+            arrival: searchParams.arrival,
+            dateFrom: searchParams.departureDate || undefined,
+          })
+          allResults = directFlights
+        }
+        
+        console.log('Direct flights found:', allResults.length)
+        
+        // If not direct flights only, also search for connecting flights
+        if (!directFlightsOnly) {
+          const connectingFlights = await flightService.findConnectingFlights({
+            departure: searchParams.departure,
+            arrival: searchParams.arrival,
+            dateFrom: searchParams.departureDate || undefined,
+          })
+          console.log('Connecting flights found:', connectingFlights.length)
+          
+          allResults = [...allResults, ...connectingFlights]
+        }
+      } else {
+        // If departure or arrival is missing, get all flights and filter by date on frontend
         const allFlights = await flightService.getAllFlights()
         console.log('Fetched all flights:', allFlights.length)
-        return allFlights
-      }
-      
-      // Search for direct flights
-      const directFlights = await flightService.searchFlights({
-        departure: searchParams.departure || undefined,
-        arrival: searchParams.arrival || undefined,
-        dateFrom: searchParams.departureDate || undefined,
-      })
-      console.log('Direct flights found:', directFlights.length)
-      
-      // If we have departure AND arrival, also search for connecting flights
-      if (searchParams.departure && searchParams.arrival) {
-        const connectingFlights = await flightService.findConnectingFlights({
-          departure: searchParams.departure,
-          arrival: searchParams.arrival,
-          dateFrom: searchParams.departureDate || undefined,
-        })
-        console.log('Connecting flights found:', connectingFlights.length)
         
-        return [...directFlights, ...connectingFlights]
+        // Filter by date if provided
+        if (searchParams.departureDate) {
+          const targetDates: string[] = []
+          
+          if (flexibleDates) {
+            const date = new Date(searchParams.departureDate)
+            const dayBefore = new Date(date)
+            dayBefore.setDate(date.getDate() - 1)
+            const dayAfter = new Date(date)
+            dayAfter.setDate(date.getDate() + 1)
+            
+            targetDates.push(
+              dayBefore.toISOString().split('T')[0],
+              searchParams.departureDate,
+              dayAfter.toISOString().split('T')[0]
+            )
+          } else {
+            targetDates.push(searchParams.departureDate)
+          }
+          
+          allResults = allFlights.filter(flight => {
+            const flightDate = new Date(flight.departureTime).toISOString().split('T')[0]
+            const matchesDate = targetDates.includes(flightDate)
+            const matchesDeparture = !searchParams.departure || flight.departure.toLowerCase().includes(searchParams.departure.toLowerCase())
+            const matchesArrival = !searchParams.arrival || flight.arrival.toLowerCase().includes(searchParams.arrival.toLowerCase())
+            return matchesDate && matchesDeparture && matchesArrival
+          })
+          console.log('Filtered flights by date:', allResults.length)
+        } else {
+          // No date filter, just filter by departure/arrival if provided
+          allResults = allFlights.filter(flight => {
+            const matchesDeparture = !searchParams.departure || flight.departure.toLowerCase().includes(searchParams.departure.toLowerCase())
+            const matchesArrival = !searchParams.arrival || flight.arrival.toLowerCase().includes(searchParams.arrival.toLowerCase())
+            return matchesDeparture && matchesArrival
+          })
+        }
       }
       
-      return directFlights
+      return allResults
     },
     enabled: hasSearched,
     staleTime: 30000, // Consider data stale after 30 seconds
@@ -93,8 +161,10 @@ export default function FlightSearch() {
   // Book flight mutation
   const bookMutation = useMutation({
     mutationFn: async (data: { flightIds: string[], seats: number, useSmiles: boolean, smilesAmount: number, becomeMember: boolean }) => {
+      console.log('Booking flights:', data.flightIds, 'with data:', data)
       // Book all flights with specified number of seats
       for (const id of data.flightIds) {
+        console.log('Booking flight:', id)
         await bookingService.createBooking(
           id, 
           data.seats, 
@@ -108,9 +178,11 @@ export default function FlightSearch() {
             address: '123 Main St'
           }
         )
+        console.log('Successfully booked flight:', id)
       }
     },
     onSuccess: async () => {
+      console.log('All flights booked successfully')
       // Refresh all flight queries to update capacity
       queryClient.invalidateQueries({ queryKey: ['outbound-flights'] })
       queryClient.invalidateQueries({ queryKey: ['return-flights'] })
@@ -137,7 +209,9 @@ export default function FlightSearch() {
       alert(bookingModal.isRoundTrip ? 'Round-trip booked successfully!' : 'Flight booked successfully!')
     },
     onError: (error: any) => {
-      alert(error.response?.data?.message || 'Failed to book flight')
+      console.error('Booking error:', error)
+      console.error('Error response:', error.response)
+      alert(error.response?.data?.message || error.message || 'Failed to book flight')
     },
   })
 
@@ -164,26 +238,14 @@ export default function FlightSearch() {
 
   const handleBookRoundTrip = async (returnFlight: Flight) => {
     if (selectedOutbound) {
-      // Refresh user profile before opening modal to check latest membership status
-      if (user) {
-        try {
-          const memberData = await authService.getUserProfile(user.userId)
-          console.log('Fetched latest miles:', memberData.milesBalance)
-          // Update user with miles data from Miles & Smiles service
-          updateUser({ ...user, smilesPoints: memberData.milesBalance })
-          // Small delay to ensure state updates
-          await new Promise(resolve => setTimeout(resolve, 100))
-        } catch (error) {
-          console.log('Could not fetch profile, using cached data:', error)
-          // Continue with cached user data if profile fetch fails
-        }
-      }
-      
+      console.log('handleBookRoundTrip called with return flight:', returnFlight.id)
+      console.log('Opening booking modal...')
       setBookingModal({ show: true, flight: selectedOutbound, isRoundTrip: true, returnFlight })
       setNumberOfSeats(1)
       setUseSmiles(false)
       setSmilesAmount(0)
       setBecomeMember(false)
+      console.log('Booking modal state set')
     }
   }
 
@@ -335,6 +397,35 @@ export default function FlightSearch() {
             </div>
           )}
         </div>
+        
+        {/* Filter Options */}
+        <div className="flex flex-wrap gap-3 mt-4">
+          <button
+            type="button"
+            onClick={() => setFlexibleDates(!flexibleDates)}
+            className={`px-4 py-2 rounded-lg font-medium transition flex items-center space-x-2 ${
+              flexibleDates
+                ? 'bg-green-100 text-green-700 border-2 border-green-600'
+                : 'bg-gray-100 text-gray-700 border-2 border-gray-300 hover:bg-gray-200'
+            }`}
+          >
+            <Calendar className="w-4 h-4" />
+            <span>Flexible Dates (±1 day)</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setDirectFlightsOnly(!directFlightsOnly)}
+            className={`px-4 py-2 rounded-lg font-medium transition flex items-center space-x-2 ${
+              directFlightsOnly
+                ? 'bg-green-100 text-green-700 border-2 border-green-600'
+                : 'bg-gray-100 text-gray-700 border-2 border-gray-300 hover:bg-gray-200'
+            }`}
+          >
+            <Plane className="w-4 h-4" />
+            <span>Direct Flights Only</span>
+          </button>
+        </div>
+        
         <div className="flex gap-3 mt-4">
           <button
             type="submit"
@@ -384,7 +475,7 @@ export default function FlightSearch() {
             {outboundFlights.length === 0 ? (
               <div className="text-center text-gray-500 py-12 bg-white rounded-lg shadow">
                 <p className="text-lg">No flights found</p>
-                <p className="text-sm mt-2">Try adjusting your search criteria</p>
+                <p className="text-sm mt-2">Try adjusting your search criteria or enable Flexible Dates</p>
               </div>
             ) : (
               <div className="space-y-4">

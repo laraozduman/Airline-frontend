@@ -58,6 +58,13 @@ export default function FlightManagement() {
     mutationFn: flightService.deleteFlight,
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['flights'] })
+      setDeleteConfirm({ show: false, flightId: null })
+      alert('Flight deleted successfully')
+    },
+    onError: (error: any) => {
+      console.error('Delete error:', error)
+      setDeleteConfirm({ show: false, flightId: null })
+      alert(error.response?.data?.message || 'Failed to delete flight')
     },
   })
 
